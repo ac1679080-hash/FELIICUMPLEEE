@@ -1,0 +1,1151 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Para mi bb Evelyn Yaretzi 🪐💖</title>
+    
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;600;800&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #050505;
+            color: white;
+            font-family: 'Montserrat', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        /* Efecto de estrellas de fondo */
+        #star-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 0;
+        }
+
+        /* Paneles de vidrio */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .text-glow {
+            text-shadow: 0 0 10px rgba(255, 255, 255, 0.5), 0 0 20px rgba(236, 72, 153, 0.5);
+        }
+        
+        /* Animación para el botón de cumpleaños */
+        @keyframes rainbow-border {
+            0% { border-color: #ff0000; box-shadow: 0 0 10px #ff0000; }
+            50% { border-color: #00ff00; box-shadow: 0 0 20px #00ff00; }
+            100% { border-color: #0000ff; box-shadow: 0 0 10px #0000ff; }
+        }
+        
+        .birthday-btn {
+            animation: rainbow-border 2s infinite alternate;
+        }
+
+        /* Estilos del Juego de Memoria */
+        .transform-style-3d {
+            transform-style: preserve-3d;
+        }
+        .backface-hidden {
+            backface-visibility: hidden;
+        }
+        .card-face {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 0.75rem;
+            transition: transform 0.5s ease-in-out;
+            backface-visibility: hidden;
+        }
+        .card-front {
+            background-color: #ec489933;
+            border: 2px solid #ec4899;
+            transform: rotateY(180deg);
+        }
+        .card-back {
+            background-color: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            transform: rotateY(0deg);
+        }
+        .card-flipped .card-back {
+            transform: rotateY(-180deg);
+        }
+        .card-flipped .card-front {
+            transform: rotateY(0deg);
+        }
+        
+        /* Estilos de Atrapa el Corazón */
+        @keyframes heart-beat {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        .heart-catch {
+            animation: heart-beat 0.5s infinite alternate;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useCallback } = React;
+        const { motion, AnimatePresence } = window.Motion;
+
+        // --- FUNCIONES Y COMPONENTES REUTILIZABLES ---
+        
+        const triggerConfetti = () => {
+            const duration = 3000;
+            const end = Date.now() + duration;
+
+            (function frame() {
+                confetti({ particleCount: 5, angle: 60, spread: 55, origin: { x: 0 }, colors: ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff'] });
+                confetti({ particleCount: 5, angle: 120, spread: 55, origin: { x: 1 }, colors: ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff'] });
+                if (Date.now() < end) { requestAnimationFrame(frame); }
+            }());
+        };
+        
+        // Componente de Mensaje de Error/Info
+        const showMessageBox = (title, message, color = 'red-400') => {
+             const messageBox = document.createElement('div');
+             messageBox.className = 'fixed inset-0 bg-black/70 flex items-center justify-center z-50';
+             messageBox.innerHTML = `
+                 <div class="glass-panel p-6 rounded-xl text-center max-w-xs mx-4">
+                     <h4 class="text-xl font-bold text-${color} mb-3">${title}</h4>
+                     <p>${message}</p>
+                     <button onclick="this.parentNode.parentNode.remove()" class="mt-4 bg-pink-600 px-4 py-2 rounded-full font-bold">Entendido</button>
+                 </div>
+             `;
+             document.body.appendChild(messageBox);
+        }
+
+        // Componente Reutilizable para Audio Específico
+        const AudioPlayer = ({ src, pageToPlay, currentPage, mainBGMRef, isBGMUserPlaying, subtitle }) => {
+            const audioRef = useRef(null);
+            const [isPlaying, setIsPlaying] = useState(false);
+
+            useEffect(() => {
+                if (!audioRef.current) {
+                    audioRef.current = new Audio(src);
+                    audioRef.current.volume = 0.8;
+                }
+
+                const currentAudio = audioRef.current;
+                
+                // Handler para cuando el audio termina por sí solo
+                const handleEnd = () => {
+                    setIsPlaying(false);
+                    // Reanudar BGM solo si el usuario quería que estuviera sonando
+                    if (isBGMUserPlaying) {
+                        mainBGMRef.current?.play().catch(e => console.log('BGM Resume blocked after special audio ended:', e));
+                    }
+                };
+                currentAudio.addEventListener('ended', handleEnd);
+
+                if (currentPage === pageToPlay) {
+                    // Si el audio está pausado cuando entramos a la página, intentamos empezar
+                    if (currentAudio.paused && !isPlaying) {
+                        // Intentamos pausar el BGM *antes* de intentar reproducir el especial
+                        mainBGMRef.current?.pause();
+                        currentAudio.play().then(() => {
+                            setIsPlaying(true);
+                        }).catch(e => console.log('Audio Autoplay blocked:', e));
+                    }
+                } else {
+                    // Pausar si salimos de la página
+                    if (currentAudio.played) {
+                        currentAudio.pause();
+                        setIsPlaying(false);
+                    }
+                    // La lógica del App (BGM useEffect) se encarga de reanudar el BGM principal.
+                }
+                
+                return () => { currentAudio.removeEventListener('ended', handleEnd); };
+            }, [currentPage, pageToPlay, src, isBGMUserPlaying]);
+            
+            const togglePlay = () => {
+                const currentAudio = audioRef.current;
+                if (isPlaying) {
+                    currentAudio.pause();
+                    setIsPlaying(false);
+                    // Intentar reanudar el BGM principal al pausar el audio especial
+                    if (isBGMUserPlaying) {
+                         mainBGMRef.current?.play().catch(e => console.log('BGM Resume blocked by manual pause:', e));
+                    }
+                } else {
+                    // Al reproducir, pausar el BGM principal
+                    mainBGMRef.current?.pause();
+                    currentAudio.play().then(() => setIsPlaying(true)).catch(e => console.log('Manual Play blocked:', e));
+                }
+            };
+
+            if (currentPage !== pageToPlay) return null;
+
+            return (
+                <div className="glass-panel p-4 rounded-xl flex flex-col justify-between items-center mt-4 border-2 border-pink-500/50">
+                    <div className="w-full flex justify-between items-center">
+                        <span className="text-pink-300 font-bold text-base">escucha el audio mi amoor🥺💖</span>
+                        <button 
+                            onClick={togglePlay} 
+                            className="p-2 bg-pink-500 rounded-full text-white active:scale-95 transition-transform shadow-lg"
+                        >
+                            {isPlaying ? (
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 3v18M18 3v18"/></svg>
+                            ) : (
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 3l14 9-14 9V3z"/></svg>
+                            )}
+                        </button>
+                    </div>
+                    <span className="w-full text-xs text-gray-400 mt-2 text-left">Título: {subtitle}</span>
+                </div>
+            );
+        };
+
+        // --- COMPONENTE: FONDO DE ESTRELLAS ---
+        const StarField = () => {
+            const canvasRef = useRef(null);
+            useEffect(() => {
+                const canvas = canvasRef.current;
+                const ctx = canvas.getContext('2d');
+                let animationFrameId;
+
+                const resizeCanvas = () => {
+                    canvas.width = window.innerWidth;
+                    canvas.height = window.innerHeight;
+                };
+                window.addEventListener('resize', resizeCanvas);
+                resizeCanvas();
+
+                const stars = Array.from({ length: 150 }).map(() => ({
+                    x: Math.random() * canvas.width, y: Math.random() * canvas.height, size: Math.random() * 2,
+                    speed: Math.random() * 0.5 + 0.1, opacity: Math.random()
+                }));
+
+                const draw = () => {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    ctx.fillStyle = 'white';
+                    stars.forEach(star => {
+                        ctx.globalAlpha = star.opacity;
+                        ctx.beginPath();
+                        ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+                        ctx.fill();
+                        star.y += star.speed;
+                        if (star.y > canvas.height) { star.y = 0; star.x = Math.random() * canvas.width; }
+                    });
+                    animationFrameId = requestAnimationFrame(draw);
+                };
+                draw();
+                return () => {
+                    window.removeEventListener('resize', resizeCanvas);
+                    cancelAnimationFrame(animationFrameId);
+                };
+            }, []);
+            return <canvas ref={canvasRef} id="star-canvas" className="pointer-events-none" />;
+        };
+
+        // --- JUEGO 1: QUIZ ---
+        const Quiz = ({ onComplete }) => {
+            const [currentQ, setCurrentQ] = useState(0);
+            const [score, setScore] = useState(0);
+            const [showResult, setShowResult] = useState(false);
+            const [selected, setSelected] = useState(null);
+
+            const questions = [
+                { q: "¿Que dia nos dimos nuestro primer kiiss? 💋", options: [{ id: 'A', text: "12 de febrero", correct: true }, { id: 'B', text: "9 de febrero", correct: false }, { id: 'C', text: "11 de febrero", correct: false }] },
+                { q: "¿En donde nos besukiamos liko? 🙈", options: [{ id: 'A', text: "Biblioteca", correct: false }, { id: 'B', text: "Salon profa", correct: true }, { id: 'C', text: "Salon profe", correct: false }] },
+                { q: "¿Que dia te pedi que fueras mi novietita? 💍", options: [{ id: 'A', text: "2 de julio", correct: false }, { id: 'B', text: "8 de junio", correct: false }, { id: 'C', text: "2 de junio", correct: true }] },
+                { q: "¿Cual fue el plimer regalo que te di? 🎁", options: [{ id: 'A', text: "Pulsera", correct: true }, { id: 'B', text: "Collar", correct: false }, { id: 'C', text: "Un gato xd", correct: false }] }
+            ];
+
+            const handleAnswer = (isCorrect, id) => {
+                if (selected) return;
+                setSelected(id);
+                if (isCorrect) setScore(s => s + 1);
+
+                setTimeout(() => {
+                    if (currentQ < questions.length - 1) {
+                        setCurrentQ(c => c + 1);
+                        setSelected(null);
+                    } else {
+                        setShowResult(true);
+                        setTimeout(onComplete, 1500);
+                    }
+                }, 1000);
+            };
+
+            if (showResult) return <div className="text-center p-6 glass-panel rounded-2xl"><h2 className="text-3xl font-bold mb-4 text-pink-400">¡Perfecto!</h2><p className="text-xl mb-6">Te sabes nuestra historia de memoria <b>mi selviis</b>. ¡Avanza!</p></div>;
+
+            const q = questions[currentQ];
+            return (
+                <div className="w-full max-w-md glass-panel p-6 rounded-2xl">
+                    <h3 className="text-xl font-bold mb-6">{q.q}</h3>
+                    <div className="space-y-3">
+                        {q.options.map((opt) => (
+                            <button
+                                key={opt.id}
+                                onClick={() => handleAnswer(opt.correct, opt.id)}
+                                className={`w-full text-left p-4 rounded-xl transition-all border-2 ${
+                                    selected === opt.id 
+                                        ? (opt.correct ? 'bg-green-500/20 border-green-500' : 'bg-red-500/20 border-red-500')
+                                        : 'border-white/10 hover:bg-white/10'
+                                }`}
+                            >
+                                <span className="font-bold mr-2">{opt.id}.</span> {opt.text}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            );
+        };
+
+        // --- JUEGO 2: MEMORIA ---
+        const MemoryGame = ({ onComplete }) => {
+            const icons = ['🌟', '🪐', '💫', '💖', '🚀', '🌌']; // 6 pares
+            const [cards, setCards] = useState([]);
+            const [flippedIndices, setFlippedIndices] = useState([]);
+            const [matchedPairs, setMatchedPairs] = useState(0);
+            const [isDisabled, setIsDisabled] = useState(false);
+
+            useEffect(() => {
+                // Inicialización y mezcla de cartas
+                const shuffledCards = [...icons, ...icons]
+                    .map((icon, index) => ({ id: index, icon, isFlipped: false, isMatched: false }))
+                    .sort(() => Math.random() - 0.5);
+                setCards(shuffledCards);
+            }, []);
+
+            useEffect(() => {
+                if (matchedPairs === icons.length) {
+                    setTimeout(onComplete, 1500);
+                }
+            }, [matchedPairs, icons.length, onComplete]);
+
+            const handleCardClick = (index) => {
+                if (isDisabled || cards[index].isMatched || flippedIndices.includes(index) || flippedIndices.length === 2) return;
+
+                // 1. Flip the clicked card
+                setCards(prevCards => prevCards.map((card, i) => 
+                    i === index ? { ...card, isFlipped: true } : card
+                ));
+
+                const newFlipped = [...flippedIndices, index];
+                setFlippedIndices(newFlipped);
+
+                if (newFlipped.length === 2) {
+                    setIsDisabled(true);
+                    const [firstIndex, secondIndex] = newFlipped;
+                    
+                    // Delay comparison to allow viewing
+                    setTimeout(() => {
+                        setCards(prevCards => {
+                            const card1 = prevCards[firstIndex];
+                            const card2 = prevCards[secondIndex];
+
+                            if (card1.icon === card2.icon) {
+                                // Match: mantén flipped y marca como matched
+                                setMatchedPairs(p => p + 1);
+                                return prevCards.map((card, i) => 
+                                    i === firstIndex || i === secondIndex ? { ...card, isMatched: true, isFlipped: true } : card
+                                );
+                            } else {
+                                // No match, flip back
+                                return prevCards.map((card, i) => 
+                                    i === firstIndex || i === secondIndex ? { ...card, isFlipped: false } : card
+                                );
+                            }
+                        });
+                        setFlippedIndices([]);
+                        setIsDisabled(false);
+                    }, 1000);
+                }
+            };
+
+            return (
+                <div className="text-center w-full max-w-sm glass-panel p-6 rounded-2xl">
+                    <h3 className="text-xl font-bold mb-4 text-purple-300">Juego de Memoria 🧠</h3>
+                    <p className="mb-4">Encuentra los 6 pares de símbolos espaciales, <b>mi eposita</b>.</p>
+                    <div className="grid grid-cols-4 gap-2 h-[260px] overflow-hidden">
+                        {cards.map((card, index) => (
+                            <div 
+                                key={index} 
+                                className="w-full h-full"
+                                onClick={() => handleCardClick(index)}
+                            >
+                                <motion.div
+                                    className={`relative w-full h-full aspect-square transform-style-3d cursor-pointer ${card.isFlipped ? 'card-flipped' : ''} ${card.isMatched ? 'opacity-30 pointer-events-none' : ''}`}
+                                    whileHover={{ scale: card.isMatched ? 1 : 1.05 }}
+                                    transition={{ duration: 0.5 }}
+                                >
+                                    {/* Card Back (Hidden side - Icon) */}
+                                    <div className="card-face card-front text-4xl p-2">
+                                        {card.icon}
+                                    </div>
+                                    {/* Card Front (Visible side - ?) */}
+                                    <div className="card-face card-back text-3xl font-bold">
+                                        ?
+                                    </div>
+                                </motion.div>
+                            </div>
+                        ))}
+                    </div>
+                    <p className="mt-4 text-sm text-gray-400">Pares encontrados: {matchedPairs}/6</p>
+                </div>
+            );
+        };
+
+        // --- JUEGO 3: ADIVINA LA CANCIÓN ---
+        const GuessTheLyric = ({ onComplete }) => {
+            const songs = [
+                // 1. Cha-Cha-Chá (Jafú)
+                { lyric: "NO HAY MOTIVOS PARA...", answer: "DECIRNOS ADIOS TAN PRONTO", hint: "Tal vez es la de Cha-Cha-Chá 🎶" },
+                // 2. Nueva canción (Cuco) - LETRA ACTUALIZADA Y SIN PUNTO FINAL
+                { lyric: "MI CANCIÓN DE AMOR DE AHORITA...", answer: "CUANDO ME DICES TE AMO", hint: "Tal vez es de Cuco 🎸" }
+            ];
+            
+            const [currentSong, setCurrentSong] = useState(0);
+            const [inputValue, setInputValue] = useState('');
+            const [feedback, setFeedback] = useState(null);
+            const [completed, setCompleted] = useState(false);
+
+            const handleGuess = () => {
+                // Convierte ambas a mayúsculas y quita puntuación y espacios extra para una comparación flexible
+                const cleanText = (text) => text.trim().toUpperCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()]/g,"").replace(/\s/g, '');
+
+                const correctAnswer = cleanText(songs[currentSong].answer);
+                const userGuess = cleanText(inputValue);
+
+                // Check against the clean version first
+                if (userGuess === correctAnswer) {
+                    setFeedback('¡CORRECTO! 🥳 Eres mi musa.');
+                    setTimeout(() => {
+                        if (currentSong < songs.length - 1) {
+                            setCurrentSong(c => c + 1);
+                            setInputValue('');
+                            setFeedback(null);
+                        } else {
+                            setCompleted(true);
+                            // Sigue al siguiente juego inmediatamente después de completar
+                            setTimeout(onComplete, 1500);
+                        }
+                    }, 1000);
+                } else {
+                    setFeedback('¡Incorrecto! 😥 Inténtalo de nuevo, mi amor.');
+                }
+            };
+            
+            if (completed) return <div className="text-center p-6 glass-panel rounded-2xl"><h2 className="text-3xl font-bold mb-4 text-pink-400">¡Cantante Favorita!</h2><p className="text-xl mb-6">Conoces mi playlist mejor que yo, <b>mi selviis</b>.</p></div>;
+
+            const song = songs[currentSong];
+
+            return (
+                <div className="w-full max-w-sm glass-panel p-6 rounded-2xl">
+                    <h3 className="text-xl font-bold mb-4 text-yellow-300">Adivina la Canción 🎤 (Nivel {currentSong + 1} de {songs.length})</h3>
+                    <p className="mb-4 text-center text-lg font-medium italic">
+                        "{song.lyric} <span className="text-red-400">___</span>"
+                    </p>
+
+                    <input
+                        type="text"
+                        value={inputValue}
+                        onChange={(e) => setInputValue(e.target.value)}
+                        className="w-full p-3 rounded-lg bg-white/10 border border-pink-500/50 text-white placeholder-gray-400 focus:ring-pink-500 focus:border-pink-500"
+                        placeholder={`Pista: ${song.hint}`}
+                    />
+                    
+                    <button
+                        onClick={handleGuess}
+                        className="w-full mt-4 bg-purple-600 px-4 py-3 rounded-full font-bold active:scale-95 transition-transform hover:bg-purple-500"
+                    >
+                        Adivinar ✨
+                    </button>
+
+                    {feedback && (
+                        <p className={`mt-4 text-center font-bold ${feedback.includes('CORRECTO') ? 'text-green-400' : 'text-red-400'}`}>
+                            {feedback}
+                        </p>
+                    )}
+                </div>
+            );
+        };
+
+        // --- JUEGO 4: ATRAPA EL CORAZÓN ---
+        const CatchTheHeart = ({ onComplete }) => {
+            const TARGET_HITS = 5;
+            const [hits, setHits] = useState(0);
+            const [position, setPosition] = useState({ x: '50%', y: '50%' });
+            const [isComplete, setIsComplete] = useState(false);
+            const containerRef = useRef(null);
+
+            const generateRandomPosition = useCallback(() => {
+                if (!containerRef.current) return;
+                const containerWidth = containerRef.current.offsetWidth;
+                const containerHeight = containerRef.current.offsetHeight;
+                
+                // Keep target within bounds (10% from edges)
+                const newX = Math.random() * 80 + 10; 
+                const newY = Math.random() * 80 + 10; 
+                
+                setPosition({ x: `${newX}%`, y: `${newY}%` });
+            }, []);
+
+            useEffect(() => {
+                if (hits >= TARGET_HITS) {
+                    setIsComplete(true);
+                    setTimeout(onComplete, 1500);
+                }
+            }, [hits, onComplete]);
+
+            const handleHeartClick = () => {
+                if (isComplete) return;
+                setHits(h => h + 1);
+                generateRandomPosition(); // Move the heart after a successful hit
+            };
+            
+            if (isComplete) return <div className="text-center p-6 glass-panel rounded-2xl"><h2 className="text-3xl font-bold mb-4 text-pink-400">¡Destreza de Amor!</h2><p className="text-xl mb-6">Eres rápida como un rayo, <b>mi bebé</b>.</p></div>;
+
+            return (
+                <div className="w-full max-w-sm glass-panel p-6 rounded-2xl">
+                    <h3 className="text-xl font-bold mb-4 text-red-300">Atrapa el Corazón ❤️</h3>
+                    <p className="mb-4 text-center">Toca el corazón 5 veces, <b>mi niña</b>, ¡antes de que se escape!</p>
+                    <div ref={containerRef} className="relative w-full h-64 bg-black/20 rounded-xl overflow-hidden">
+                        <motion.div
+                            key={hits} // Force re-render/animation on position change
+                            className="absolute text-5xl cursor-pointer heart-catch"
+                            initial={{ scale: 1.2, opacity: 0 }}
+                            animate={{ 
+                                x: position.x, 
+                                y: position.y,
+                                opacity: 1
+                            }}
+                            transition={{ 
+                                type: "spring", 
+                                stiffness: 500, 
+                                damping: 30,
+                                duration: 0.5 
+                            }}
+                            style={{ 
+                                left: position.x, 
+                                top: position.y,
+                                transform: 'translate(-50%, -50%)' 
+                            }}
+                            onClick={handleHeartClick}
+                        >
+                            💖
+                        </motion.div>
+                        <div className="absolute top-2 left-2 bg-pink-700/50 px-3 py-1 rounded-full text-sm font-bold">
+                            Taps: {hits}/{TARGET_HITS}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- JUEGO 5: MENSAJE SECRETO (Búsqueda de Letras) ---
+        const SecretMessage = ({ onComplete }) => {
+            // MENSAJE SOLICITADO
+            const correctPlaintext = "TE AMO";
+            // CADENA SOLICITADA
+            const encryptedText = "T M L E I A M U J O"; 
+            
+            const [inputValue, setInputValue] = useState('');
+            const [isComplete, setIsComplete] = useState(false);
+
+            const handleCheck = () => {
+                // Limpiar espacios y convertir a mayúsculas para comparación flexible
+                const userGuess = inputValue.trim().toUpperCase().replace(/\s/g, '');
+                
+                if (userGuess === correctPlaintext.replace(/\s/g, '')) {
+                    setIsComplete(true);
+                    setTimeout(onComplete, 1500);
+                } else {
+                    showMessageBox("¡Mensaje Incorrecto!", "Esa no es la frase secreta de nuestro amor. Recuerda: ¡es algo que te digo todos los días! 💖", 'red-400');
+                }
+            };
+            
+            if (isComplete) return <div className="text-center p-6 glass-panel rounded-2xl"><h2 className="text-3xl font-bold mb-4 text-pink-400">¡Mensaje Descifrado!</h2><p className="text-xl mb-6">Nuestro amor no tiene secretos para ti, <b>mi reina</b>.</p></div>;
+
+            return (
+                <div className="w-full max-w-sm glass-panel p-6 rounded-2xl">
+                    <h3 className="text-xl font-bold mb-4 text-indigo-300">Mensaje Secreto 🔐</h3>
+                    <p className="mb-4 text-center">Encuentra y escribe el mensaje de amor que está oculto entre estas letras, <b>mi cosita</b>. (¡La frase tiene 6 letras!) </p>
+
+                    <div className="bg-white/10 p-4 rounded-lg font-mono text-3xl mb-4 text-center tracking-widest text-yellow-300">
+                        {encryptedText}
+                    </div>
+
+                    <input
+                        type="text"
+                        value={inputValue}
+                        onChange={(e) => setInputValue(e.target.value)}
+                        className="w-full p-3 rounded-lg bg-white/10 border border-indigo-500/50 text-white placeholder-gray-400 focus:ring-indigo-500 focus:border-indigo-500"
+                        placeholder="Escribe el mensaje oculto aquí..."
+                    />
+                    
+                    <button
+                        onClick={handleCheck}
+                        className="w-full mt-4 bg-indigo-600 px-4 py-3 rounded-full font-bold active:scale-95 transition-transform hover:bg-indigo-500"
+                    >
+                        Comprobar Código 🔑
+                    </button>
+                    <p className="mt-4 text-xs text-gray-400">Pista: Es algo que te digo todos los días💖🥺</p>
+                </div>
+            );
+        };
+
+        // --- JUEGO 6: DRAG THE PLANET ---
+        const DragPlanetGame = ({ onComplete }) => {
+            const [isComplete, setIsComplete] = useState(false);
+            const targetArea = { x: 75, y: 75, radius: 15 }; 
+            const gameRef = useRef(null);
+
+            const checkDrop = (info) => {
+                if (isComplete) return;
+
+                const containerRect = gameRef.current.getBoundingClientRect();
+                
+                // Position of the planet's center relative to the container
+                const planetCenter = {
+                    x: info.point.x - containerRect.left,
+                    y: info.point.y - containerRect.top
+                };
+
+                // Convert to percentage (0-100)
+                const planetXPct = (planetCenter.x / containerRect.width) * 100;
+                const planetYPct = (planetCenter.y / containerRect.height) * 100;
+
+                const distance = Math.sqrt(
+                    Math.pow(planetXPct - targetArea.x, 2) +
+                    Math.pow(planetYPct - targetArea.y, 2)
+                );
+
+                if (distance < targetArea.radius) {
+                    setIsComplete(true);
+                    setTimeout(onComplete, 1000);
+                }
+            };
+
+            return (
+                <div 
+                    ref={gameRef}
+                    className="w-full h-64 relative glass-panel rounded-2xl overflow-hidden mt-4 flex items-center justify-center"
+                >
+                    <div className="absolute inset-0 text-center flex flex-col items-center justify-center">
+                        <p className="text-xl font-bold text-blue-300 mb-2">¡Guía a mi amor!</p>
+                        <p className="text-sm text-gray-400">Arrastra el planeta 🪐 al corazón ❤️, <b>mi bb</b>.</p>
+                    </div>
+
+                    {/* Target Heart */}
+                    <div 
+                        className="absolute text-5xl opacity-40 animate-pulse" 
+                        style={{ top: `${targetArea.y}%`, left: `${targetArea.x}%`, transform: 'translate(-50%, -50%)' }}
+                    >
+                        ❤️
+                    </div>
+
+                    {/* Draggable Planet */}
+                    <motion.div
+                        drag
+                        dragMomentum={false}
+                        onDragEnd={(e, info) => checkDrop(info)}
+                        className={`absolute w-16 h-16 rounded-full bg-gradient-to-tr from-green-400 to-blue-500 flex items-center justify-center text-3xl shadow-xl cursor-grab transition-all duration-300 ${isComplete ? 'opacity-0' : ''}`}
+                        initial={{ top: '25%', left: '25%' }}
+                        style={{ transform: 'translate(-50%, -50%)' }}
+                        dragConstraints={gameRef} // Contenido del drag dentro de la caja
+                    >
+                        🪐
+                    </motion.div>
+
+                    {isComplete && (
+                        <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute text-3xl font-bold text-pink-400">
+                            ¡Misión Cumplida! 🥰
+                        </motion.div>
+                    )}
+                </div>
+            );
+        };
+
+        // --- GALERÍA ---
+        const Gallery = () => {
+            const images = [
+                "https://i.ibb.co/wZ6HFhvV/IMG-0174.jpg", "https://i.ibb.co/NgJZh8DH/IMG-0274.jpg", "https://i.ibb.co/F46xLzxs/215-C6-E49-F443-488-E-A8-C7-22-FDDB628-B3-A-2.jpg", 
+                "https://i.ibb.co/7NpPgkFm/IMG-9661.jpg", "https://i.ibb.co/4gFQS0mx/IMG-9442.jpg", "https://i.ibb.co/fGYH7h39/IMG-0282.jpg", 
+                "https://i.ibb.co/0R9p0Q45/IMG-0483.png", "https://i.ibb.co/fG1wYZY8/IMG-1434.jpg", "https://i.ibb.co/gLn3Gdp0/IMG-1433.jpg", 
+                "https://i.ibb.co/9HR25b77/3a463d98-8a07-4f5d-b818-6b7b9f7b291a.jpg", "https://i.ibb.co/qFmxMthG/a8092968-a68f-409f-a6c1-62fb21950373.jpg", "https://i.ibb.co/XZ1Wqqqh/IMG-9445.jpg"
+            ];
+            
+            return (
+                <div className="w-full max-w-lg glass-panel p-4 rounded-2xl h-[calc(80vh-100px)] overflow-y-auto">
+                    <h2 className="text-3xl font-bold mb-4 text-center text-yellow-300 text-glow">Nuestros Recuerdos 📸</h2>
+                    <p className="text-center mb-6 text-sm text-gray-400">Cada foto es un universo compartido, <b>mi niña</b>.</p>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        {images.map((src, index) => (
+                            <motion.img
+                                key={index}
+                                src={src}
+                                alt={`Recuerdo ${index + 1}`}
+                                className="w-full h-auto object-cover rounded-lg shadow-md aspect-square"
+                                whileHover={{ scale: 1.05, rotate: index % 2 === 0 ? 3 : -3 }}
+                                transition={{ type: "spring", stiffness: 300 }}
+                                loading="lazy"
+                                onError={(e) => e.target.src = "https://placehold.co/150x150/1f2937/ffffff?text=Error"}
+                            />
+                        ))}
+                    </div>
+                </div>
+            );
+        };
+
+        // --- APP PRINCIPAL ---
+        const App = () => {
+            const totalPages = 27; // Pages 0 to 26
+            const [page, setPage] = useState(0);
+            // isMainBGMPlaying indica si el BGM DEBE estar sonando (control del usuario)
+            const [isMainBGMPlaying, setIsMainBGMPlaying] = useState(false); 
+            const mainBGMRef = useRef(null);
+            
+            // Referencias para audios especiales
+            const audioBirthdayRef = useRef(null);
+            const audio1Ref = useRef(null); // BRAINROT POP
+            const audio2Ref = useRef(null); // TE AMO💖
+
+            // Páginas donde la música principal debe pausarse
+            const audioPages = [8, 9, 18]; 
+
+            // 1. Inicialización de Audios (Se ejecuta solo una vez)
+            useEffect(() => {
+                if (!mainBGMRef.current) {
+                    mainBGMRef.current = new Audio('https://files.catbox.moe/nb96uu.mp3');
+                    mainBGMRef.current.loop = true;
+                    mainBGMRef.current.volume = 0.5;
+                }
+                if (!audioBirthdayRef.current) audioBirthdayRef.current = new Audio('https://files.catbox.moe/71pl11.m4a');
+                if (!audio1Ref.current) audio1Ref.current = new Audio('https://files.catbox.moe/1l81ra.m4a');
+                if (!audio2Ref.current) audio2Ref.current = new Audio('https://files.catbox.moe/r68hqs.m4a');
+            }, []);
+
+            // 2. Lógica de Reanudar BGM al salir de páginas especiales
+            useEffect(() => {
+                const isSpecialAudioActivePage = audioPages.includes(page);
+                
+                if (!isSpecialAudioActivePage) {
+                    // Si salimos de una página especial Y el BGM debería estar tocando, lo reanudamos.
+                    if (mainBGMRef.current && mainBGMRef.current.paused && isMainBGMPlaying) {
+                        mainBGMRef.current.play().catch(e => console.log('BGM Resume blocked (Page change):', e));
+                    }
+                }
+                
+                // Pausar explícitamente audios especiales si salimos de su página
+                if (page !== 18) audioBirthdayRef.current?.pause();
+                if (page !== 8) audio1Ref.current?.pause();
+                if (page !== 9) audio2Ref.current?.pause();
+
+            }, [page, isMainBGMPlaying]);
+
+            // 3. Autoplay inicial (requiere interacción y maneja el inicio forzado)
+            useEffect(() => {
+                const startBGM = () => {
+                    // Solo intentar si el BGM no está en el estado de "user playing"
+                    if (mainBGMRef.current && !isMainBGMPlaying) {
+                        mainBGMRef.current.play().then(() => {
+                            setIsMainBGMPlaying(true);
+                            console.log('BGM started successfully.');
+                        }).catch(e => {
+                            // Fallo, se mantiene isMainBGMPlaying en false
+                            console.log('BGM Autoplay blocked/failed:', e);
+                        });
+                    }
+                };
+                
+                // Intentar iniciar el audio con cualquier interacción del documento
+                document.addEventListener('click', startBGM, { once: true });
+                document.addEventListener('touchstart', startBGM, { once: true });
+
+                return () => {
+                    document.removeEventListener('click', startBGM);
+                    document.removeEventListener('touchstart', startBGM);
+                };
+            }, [isMainBGMPlaying]);
+
+            // Función para iniciar/pausar el BGM manualmente
+            const toggleBGM = () => {
+                if (!mainBGMRef.current) return;
+
+                if (isMainBGMPlaying) {
+                    mainBGMRef.current.pause();
+                    setIsMainBGMPlaying(false);
+                } else {
+                    mainBGMRef.current.play().then(() => {
+                        setIsMainBGMPlaying(true);
+                    }).catch(e => {
+                        showMessageBox("Música Bloqueada", "El navegador bloqueó la reproducción automática. ¡Toca en cualquier parte de la pantalla para activarla!", 'yellow-400');
+                        console.log('Manual BGM Play blocked:', e);
+                    });
+                }
+            };
+
+
+            const renderPageContent = () => {
+                switch(page) {
+                    case 0: // Portada
+                        return (
+                            <div className="text-center px-4">
+                                <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} className="text-6xl mb-6">🪐</motion.div>
+                                <h1 className="text-5xl font-extrabold mb-4 text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-600">
+                                    Para Evelyn Yaretzi
+                                </h1 >
+                                <p className="text-lg text-blue-200">El viaje de nuestro amor 🚀</p>
+                                <motion.button
+                                    onClick={() => setPage(1)}
+                                    className="mt-8 bg-pink-600 px-6 py-3 rounded-full font-bold shadow-lg shadow-pink-500/30 active:scale-95 transition-all"
+                                >
+                                    Abrir el Universo ✨
+                                </motion.button>
+                                <p className="text-xs mt-4 text-gray-400 animate-pulse">
+                                    Toca para iniciar la aventura (y la música).
+                                </p>
+                            </div>
+                        );
+                    case 1:
+                        return (
+                            <div className="glass-panel p-6 rounded-2xl text-center mx-4">
+                                <h2 className="text-2xl font-bold mb-4 text-pink-400">Mi amorcito</h2>
+                                <p className="leading-relaxed font-medium">
+                                    OÑAAAA MI AMOOR, HICE TODOO CON MUCHO CARIÑO Y AMOOR, TODO PARA TI MI VIDA. TARDE MUCHOO TIEMPO HACIENDOLO POTE AUN ESTOY APRENDIENDO A PROGRAMAR YYY ESTUBE HACIENDO EL MAYOR ESFUERZO. ESPERO Y TE GUTE MI VIDAA, TEEE AMOOOOOOO 💗🥺
+                                </p>
+                            </div>
+                        );
+                    case 2:
+                        return (
+                            <div className="glass-panel p-6 rounded-2xl text-center mx-4 border-l-4 border-pink-500">
+                                <p className="text-xl italic font-semibold leading-relaxed">
+                                    "Mi niña eresss mi razon de viviirrr, de seguir adelanteee, eres mi persona favorita, eres mi vidaa y eress la persona a la q amo de una manera increíble."
+                                </p>
+                                <p className="mt-4 text-pink-300 font-bold">Realmenteee quiero todaa una vida junto a tiii mi amoor 🥺💖.</p>
+                            </div>
+                        );
+                    case 3:
+                        return (
+                            <div className="glass-panel p-6 rounded-2xl text-center mx-4 border-l-4 border-blue-500">
+                                <h3 className="text-2xl font-bold mb-4 text-blue-300">Tu Refugio Cósmico</h3>
+                                <p className="leading-relaxed">
+                                    Mi amor, siempree estare a tu laditooo, pase lo que pasee y mas en esos momentos en lo que no puedas masss, yo estaré apoyandoteee, dandonte animooosss, dandonde consejitossss y sobre todoooo cariñitossss.
+                                </p>
+                                <p className="mt-4 font-bold text-xl text-yellow-400">Teee amooo infinitamente, <b>mi mujell</b>.</p>
+                            </div>
+                        );
+                    case 4: // JUEGO 1
+                        return <Quiz onComplete={() => setPage(p => p + 1)} />;
+                    case 5: // COMPLETO JUEGO 1
+                        return (
+                            <div className="text-center glass-panel p-6 rounded-2xl">
+                                <h2 className="text-3xl font-bold text-green-400">¡Quiz Superado!</h2>
+                                <p className="mt-4 text-lg">Tienes la mejor memoria del universo, <b>mi reinaa</b>.</p>
+                            </div>
+                        );
+                    case 6: // JUEGO 2
+                         return <MemoryGame onComplete={() => setPage(p => p + 1)} />;
+                    case 7: // COMPLETO JUEGO 2
+                        return (
+                            <div className="text-center glass-panel p-6 rounded-2xl">
+                                <h2 className="text-3xl font-bold text-pink-400">¡Eres la Mejor!</h2>
+                                <p className="mt-4 text-lg">Encontraste todos los pares, ¡igual que encontraste mi corazón!</p>
+                            </div>
+                        );
+                    case 8: // AUDIO 1
+                        return (
+                            <div className="text-center w-full max-w-sm">
+                                <h3 className="text-2xl font-bold mb-4">¿Te suena esta canción? 🎶</h3>
+                                <p className="text-lg mb-2">Es perfecta para un baile espacial contigo, <b>mami likaaa</b>.</p>
+                                <AudioPlayer 
+                                    subtitle="BRAINROT POP" 
+                                    src="https://files.catbox.moe/1l81ra.m4a" 
+                                    pageToPlay={8} 
+                                    currentPage={page} 
+                                    mainBGMRef={mainBGMRef}
+                                    isBGMUserPlaying={isMainBGMPlaying} // Nuevo prop
+                                />
+                            </div>
+                        );
+                    case 9: // AUDIO 2
+                        return (
+                             <div className="text-center w-full max-w-sm">
+                                <h3 className="text-2xl font-bold mb-4">Escucha esto, <b>mi princesita</b>.</h3>
+                                <p className="text-lg mb-2">Una simple verdad, directo desde mi alma al infinito.</p>
+                                <AudioPlayer 
+                                    subtitle="TE AMO💖" 
+                                    src="https://files.catbox.moe/r68hqs.m4a" 
+                                    pageToPlay={9} 
+                                    currentPage={page} 
+                                    mainBGMRef={mainBGMRef}
+                                    isBGMUserPlaying={isMainBGMPlaying} // Nuevo prop
+                                />
+                            </div>
+                        );
+                    case 10: // JUEGO 3 (MODIFICADO)
+                        return <GuessTheLyric onComplete={() => setPage(p => p + 1)} />;
+                    case 11: // COMPLETO JUEGO 3
+                        return (
+                            <div className="text-center glass-panel p-6 rounded-2xl">
+                                <h2 className="text-3xl font-bold text-yellow-400">¡Trivía Completa!</h2>
+                                <p className="mt-4 text-lg">Sabes las letras mejor que el artista, <b>mi vida</b>. 😉</p>
+                            </div>
+                        );
+                    case 12: // JUEGO 4 
+                        return <CatchTheHeart onComplete={() => setPage(p => p + 1)} />;
+                    case 13: // COMPLETO JUEGO 4
+                         return (
+                            <div className="text-center glass-panel p-6 rounded-2xl">
+                                <h2 className="text-3xl font-bold text-red-400">¡Corazón Atrapado!</h2>
+                                <p className="mt-4 text-lg">Mi corazón es tuyo y no puede huir de tu amor, <b>mi amor</b>.</p>
+                            </div>
+                        );
+                    case 14: // JUEGO 5 
+                        return <SecretMessage onComplete={() => setPage(p => p + 1)} />;
+                    case 15: // COMPLETO JUEGO 5
+                         return (
+                            <div className="text-center glass-panel p-6 rounded-2xl">
+                                <h2 className="text-3xl font-bold text-indigo-400">¡Código Descifrado!</h2>
+                                <p className="mt-4 text-lg">¡Sabes nuestros secretos mejor que nadie, <b>mi bb</b>!</p>
+                            </div>
+                        );
+                    case 16: // JUEGO 6 (DRAG PLANET)
+                        return <DragPlanetGame onComplete={() => setPage(p => p + 1)} />;
+                    case 17: // COMPLETO JUEGO 6
+                         return (
+                            <div className="text-center glass-panel p-6 rounded-2xl">
+                                <h2 className="text-3xl font-bold text-blue-400">¡Lo lograste, mi bb!</h2>
+                                <p className="mt-4 text-lg">Mi corazón siempre será tu punto de aterrizaje seguro.</p>
+                            </div>
+                        );
+                    case 18: // CUMPLEAÑOS (AUDIO + Q)
+                        return (
+                            <div className="glass-panel p-8 rounded-2xl text-center w-full max-w-sm">
+                                <h2 className="text-2xl font-bold mb-8">¿Adivina quien cumple añitoss hoyyyy? 🎂</h2>
+                                <div className="grid grid-cols-1 gap-4">
+                                    <button className="bg-gray-700 p-3 rounded-lg opacity-50">¿El vecino?</button>
+                                    <button 
+                                        onClick={() => { triggerConfetti(); setPage(p => p + 1); }}
+                                        className="birthday-btn bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 text-white font-black text-xl p-4 rounded-xl transform hover:scale-105 transition-all shadow-xl"
+                                    >
+                                        ¡YIOOOOOO! 🙋‍♀️👸🏻
+                                    </button>
+                                </div>
+                                <AudioPlayer 
+                                    subtitle="Audio de cumple💖🥰" 
+                                    src="https://files.catbox.moe/71pl11.m4a" 
+                                    pageToPlay={18} 
+                                    currentPage={page} 
+                                    mainBGMRef={mainBGMRef}
+                                    isBGMUserPlaying={isMainBGMPlaying} // Nuevo prop
+                                />
+                            </div>
+                        );
+                    case 19: // MENSAJE XV AÑOS
+                         return (
+                            <div className="glass-panel p-6 rounded-2xl text-center mx-4 border-2 border-pink-500 shadow-[0_0_30px_rgba(236,72,153,0.3)]">
+                                <h1 className="text-4xl font-extrabold mb-4 text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 to-pink-500">
+                                    ¡Mii amooooorrrr!
+                                </h1>
+                                <p className="text-lg leading-relaxed font-medium">
+                                    Hoyyy cumplessss 15 añoooteeesssss, felicidades miii vidaaaaaaaaa, teee amoooooo. 🥳🎉
+                                </p>
+                                <div className="my-4 h-px bg-white/20"></div>
+                                <p className="text-sm text-gray-200 italic">
+                                    Eres una niñaaaa muyyyy bonitaaa, una ñiña muy inteligente, una ñiña muyy valiente, una ñiñaa connn una forma de ser muy linda, eres simpática, amableee, leee poness una sonrisaaa a todoooo, eresss realmente increibleeeeee.
+                                </p>
+                                <p className="mt-4 font-bold text-pink-300">Graciass pooor estar a mii ladoooo mi niñaa, Teee amooooo tii 💖🥺.</p>
+                            </div>
+                        );
+                    case 20: // GALERÍA 
+                        return <Gallery />;
+                    
+                    case 21: // TEXTO 1 
+                        return (
+                            <div className="text-center glass-panel p-6 rounded-2xl border-4 border-yellow-500/50">
+                                <h3 className="text-4xl font-extrabold mb-4 text-yellow-300 text-glow">¡Mi Vida, Escúchame!</h3>
+                                <p className="text-2xl font-black leading-relaxed text-pink-400">
+                                    TEEEE AMOOOOOOOOOOOOOOOOOO MUSHOOOOOOOO MIII VIDAAAAAAAAAA, ERESSSS EL AMOOR DE MI VIDAA.
+                                </p>
+                                <div className="mt-6 text-6xl">💍</div>
+                            </div>
+                        );
+                    case 22: // TEXTO 2
+                         return (
+                            <div className="text-center glass-panel p-6 rounded-2xl border-4 border-blue-500/50">
+                                <h3 className="text-3xl font-extrabold mb-4 text-blue-300">¡Dios mío!</h3>
+                                <p className="text-2xl font-black leading-relaxed text-green-400">
+                                    MIIII AMOOOR POTE TAS TANN MAMIIII???? meee enkanntasss demasiadoooo, esqqq tasss mienn wapaaaa.
+                                </p>
+                                <div className="mt-6 text-6xl">🔥💋</div>
+                            </div>
+                        );
+                    case 23: // TEXTO 3 (DEDICACIÓN)
+                        return (
+                            <div className="glass-panel p-6 rounded-2xl text-center mx-4 border-l-4 border-red-500">
+                                <h3 className="text-2xl font-bold mb-4 text-red-300">Un Poquito de Mí...</h3>
+                                <p className="text-xl italic font-semibold leading-relaxed">
+                                    Amoooorrr llevooooo no c kuanto tiempo haciendolooo xddd, espeo akabalo plontooo, loo etoy haciendo con musho cariño y dedicación.
+                                </p>
+                                <p className="mt-4 text-lg leading-relaxed">
+                                    Cada línea de código, cada color, cada juego está hecho pensando en tu hermosa sonrisa. Eres mi inspiración y mi motor para hacer cosas increíbles. Sé que no soy el mejor programador, pero todo lo que hago es para ti, <b>mi eposita</b>.
+                                </p>
+                                <p className="mt-4 font-bold text-yellow-400">Gracias por tu paciencia, mi amor. Vale cada segundo. 🥹</p>
+                            </div>
+                        );
+                    case 24: // TEXTO LARGO 4
+                         return (
+                            <div className="glass-panel p-6 rounded-2xl text-center mx-4 border-l-4 border-green-500 overflow-y-auto max-h-[60vh]">
+                                <h3 className="text-2xl font-bold mb-4 text-green-300">Eterna Declaración de Amor 💌</h3>
+                                <p className="leading-relaxed text-left text-sm mb-4">
+                                    Mi niña, quiero que sepas que desde que llegaste a mi vida, todo se iluminó de una manera que jamás imaginé. Antes de ti, sentía que algo faltaba, como una estrella solitaria en una galaxia vacía. Pero tú, <b>mi amor</b>, trajiste todo el universo a mí.
+                                </p>
+                                <p className="leading-relaxed text-left text-sm mb-4">
+                                    Tu risa es mi canción favorita, la que me da energía incluso en los días más difíciles. Tu forma de ver la vida, tan pura y apasionada, me inspira a ser mejor persona. No se trata solo de que te amo, se trata de que me haces amar la vida misma.
+                                </p>
+                                <p className="leading-relaxed text-left text-sm">
+                                    Quiero envejecer a tu lado, recorrer cada rincón de este mundo y de los que inventemos en nuestras mentes. Quiero ser el hombro donde llores, la mano que te sostenga y el beso que te recuerde cada mañana lo valiosa que eres. Eres mi hogar, mi aventura y mi paz. Nunca lo olvides: **TE AMO HOY Y SIEMPRE.** </p>
+                                <p className="mt-4 font-bold text-xl text-pink-400 text-center">¡Eres lo más bonito que me ha pasado! ✨</p>
+                            </div>
+                        );
+                    case 25: // TEXTO LARGO 5
+                        return (
+                            <div className="glass-panel p-6 rounded-2xl text-center mx-4 border-l-4 border-yellow-500 overflow-y-auto max-h-[60vh]">
+                                <h3 className="text-2xl font-bold mb-4 text-yellow-300">Mi Única Yaretzi 👑</h3>
+                                <p className="leading-relaxed text-left text-sm mb-4">
+                                    Pote tassss tan belllaaa mi amooorr, cada vezzzzzz meee enamorass massssss, no hayyy persona en esteee mundo connn la forma de ser tan linda como la tuyaaaa, teee amoooooo de una maneraaaaa increibleee. Eres realmente una bendición, <b>mi reina</b>.
+                                </p>
+                                <p className="leading-relaxed text-left text-sm mb-4">
+                                    Cuando te miro, no solo veo a mi novia; veo a mi futura esposa, a la madre de mis hijos, a mi compañera de vida. Veo a mi mejor amiga, a mi confidente, a la única persona con la que quiero compartir cada secreto y cada sueño. Eres mi todo, <b>mi chikita preciosa</b>.
+                                </p>
+                                <p className="leading-relaxed text-left text-sm">
+                                    Nuestro amor es un viaje sin fin, un cometa que nunca se apaga. Que el tiempo que he dedicado a esto te sirva de prueba: si esto hago por un pequeño regalo, imagínate lo que haré por el resto de nuestra vida juntos. **Te lo mereces todo.**
+                                </p>
+                                <p className="mt-4 font-bold text-xl text-blue-400 text-center">¡Te amo con toda mi alma! 🥰</p>
+                            </div>
+                        );
+                    case 26: // FINAL
+                        return (
+                            <div className="text-center h-full flex flex-col justify-center items-center">
+                                <motion.div 
+                                    initial={{ scale: 0 }}
+                                    animate={{ scale: [0, 1.2, 1] }}
+                                    transition={{ duration: 1.5 }}
+                                    className="mb-8 relative"
+                                >
+                                    <div className="absolute inset-0 bg-pink-500 blur-3xl opacity-50 rounded-full"></div>
+                                    <span className="text-8xl relative z-10">💖</span>
+                                </motion.div>
+                                <h1 className="text-4xl font-bold mb-4">¡Te Amo Mucho!</h1>
+                                <p className="text-xl mb-8 max-w-xs mx-auto">
+                                    Gracias por ser la chica más increíble del universo.
+                                    <br/><br/>
+                                    <span className="text-sm text-gray-400">Tu novio.</span>
+                                </p>
+                                <button onClick={() => setPage(0)} className="text-sm text-blue-300 underline">Reiniciar Viaje 🚀</button>
+                            </div>
+                        );
+                    default:
+                        return (
+                             <div className="glass-panel p-6 rounded-2xl text-center">
+                                <h3 className="text-2xl font-bold mb-4 text-purple-300">¡Más Amor!</h3>
+                                <p className="text-lg italic">
+                                    Sigue explorando, <b>mi amor</b>. ¡Aún hay más galaxias por ver!
+                                </p>
+                                <p className="mt-4 font-bold text-pink-400">¡Te amooo!</p>
+                            </div>
+                        );
+                }
+            };
+
+            const nextPage = () => {
+                // Actualizadas las páginas con juegos (donde se deshabilita el botón Next)
+                const gamePages = [4, 6, 10, 12, 14, 16, 18]; 
+                if (page < totalPages - 1 && !gamePages.includes(page)) {
+                    setPage(p => p + 1);
+                }
+            };
+            const prevPage = () => { if (page > 0) setPage(p => p - 1); };
+
+            return (
+                <div className="w-full h-screen flex flex-col items-center justify-center relative overflow-hidden bg-black">
+                    <StarField />
+                    <div className="z-10 w-full max-w-2xl h-[85vh] flex flex-col items-center justify-center p-4">
+                        <AnimatePresence mode="wait">
+                            <motion.div
+                                key={page}
+                                initial={{ opacity: 0, y: 20, scale: 0.95 }}
+                                animate={{ opacity: 1, y: 0, scale: 1 }}
+                                exit={{ opacity: 0, y: -20, scale: 1.05 }}
+                                transition={{ duration: 0.5 }}
+                                className="w-full flex flex-col items-center"
+                            >
+                                {renderPageContent()}
+                            </motion.div>
+                        </AnimatePresence>
+                    </div>
+
+                    {/* Controles */}
+                    <div className="fixed bottom-6 z-20 flex gap-6 items-center">
+                        <button 
+                            onClick={prevPage}
+                            disabled={page === 0}
+                            className={`p-4 rounded-full glass-panel transition-all ${page === 0 ? 'opacity-30' : 'active:scale-95 hover:bg-white/10'}`}
+                        >
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                        </button>
+                        <div className="text-xs font-mono text-blue-300 bg-black/50 px-3 py-1 rounded-full border border-blue-900">
+                            PÁGINA {page + 1} / {totalPages}
+                        </div>
+                        <button 
+                            onClick={nextPage}
+                            disabled={page === totalPages - 1 || [4, 6, 10, 12, 14, 16, 18].includes(page)}
+                            className={`p-4 rounded-full bg-pink-600 text-white shadow-lg transition-all ${
+                                [4, 6, 10, 12, 14, 16, 18].includes(page) ? 'opacity-50 cursor-not-allowed bg-gray-600' : 'hover:bg-pink-500 active:scale-95'
+                            }`}
+                        >
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                        </button>
+                        
+                        {/* Control de Música de Fondo */}
+                        <button 
+                            onClick={toggleBGM}
+                            className="p-3 rounded-full glass-panel text-xs ml-4 border-2 border-green-500/50 hover:bg-green-500/10 transition-all"
+                            title={isMainBGMPlaying ? "Pausar BGM" : "Reanudar BGM"}
+                        >
+                           {isMainBGMPlaying ? (
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 5V19M18 12L21 15V9L18 12Z" /><path d="M8 5V19M3 12H6"/></svg> // Icono de Pausa/Bocina
+                            ) : (
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="15" y2="15"/><line x1="9" y1="9" x2="9" y2="15"/></svg> // Icono de Play/Mute
+                            )}
+                        </button>
+                    </div>
+                    {/* Barra de progreso superior */}
+                    <div className="fixed top-0 left-0 h-1 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 transition-all duration-500" style={{ width: `${((page + 1) / totalPages) * 100}%` }}></div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
